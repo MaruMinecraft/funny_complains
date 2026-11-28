@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/data/prod.db"
+      SESSION_SECRET: "поменяй-на-длинную-случайную-строку"
+      PORT: "3000"
+    volumes:
+      - db-data:/data
+
+volumes:
+  db-data: 
