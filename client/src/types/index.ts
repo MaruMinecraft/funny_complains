@@ -9,5 +9,9 @@ export interface Complaint {
   status: Status
   answer: string | null
   category: Category
+  author: { name: string }
   createdAt: string
 }
+
+export interface Page<T> { items: T[]; total: number; page: number; pages: number }
+export interface User { id: number; name: string; role: 'USER' | 'ADMIN' }

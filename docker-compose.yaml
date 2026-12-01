@@ -2,11 +2,13 @@ services:
   app:
     build: .
     ports:
-      - "3000:3000"
+      - "8080:3000"
     environment:
       DATABASE_URL: "file:/data/prod.db"
-      SESSION_SECRET: "поменяй-на-длинную-случайную-строку"
+      SESSION_SECRET: "5673291726531823783254egrrdvg3t57c8fvgb36cf4533hfs9asdfch"
       PORT: "3000"
+      ADMIN_EMAIL: "admin@bureau.test"
+      ADMIN_PASSWORD: "смени-пароль"
     volumes:
       - db-data:/data
 
