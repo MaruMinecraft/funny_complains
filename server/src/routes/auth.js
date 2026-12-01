@@ -10,7 +10,7 @@ const { requireAuth } = require('../middleware/auth')
 const { ApiError, ok, validate } = require('../utils')
 
 const userSelect = { id: true, name: true, email: true, role: true, createdAt: true }
-const email = Joi.string().trim().lowercase().email().required()
+const email = Joi.string().trim().lowercase().email({ tlds: { allow: false } }).required()
 const registerSchema = Joi.object({
   name: Joi.string().trim().min(2).max(50).required(),
   email,
