@@ -4,10 +4,13 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "dev": "nodemon src/server.js",
-    "start": "node src/server.js",
-    "seed": "node prisma/seed.js"
+  "dev": "nodemon src/server.js",
+  "start": "node src/server.js",
+  "seed": "node prisma/seed.js",
+  "pretest": "dotenv -e .env.test -- prisma migrate deploy",
+  "test": "jest --runInBand --forceExit"
   },
+  "jest": { "testEnvironment": "node", "testTimeout": 15000 },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -17,11 +20,16 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "express-session": "^1.19.0",
+    "ioredis": "^6.1.0",
     "joi": "^18.3.2",
-    "prisma": "^6.19.3"
+    "jsonwebtoken": "^9.0.3",
+    "prisma": "^6.19.3",
+    "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "dotenv-cli": "^11.1.0",
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2"
   }
 }

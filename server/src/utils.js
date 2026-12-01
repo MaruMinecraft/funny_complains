@@ -1,21 +1,32 @@
+class ApiError extends Error {
+  constructor(status, message, details) {
+    super(message)
+    this.status = status
+    this.details = details
+  }
+}
+
+const ok = (res, data, status = 200, meta) =>
+  res.status(status).json({ success: true, data, ...(meta ? { meta } : {}) })
+
 function validate(schema, data) {
   const { value, error } = schema.validate(data, { abortEarly: false, stripUnknown: true })
   if (error) {
-    const err = new Error(error.details.map((d) => d.message).join('; '))
-    err.status = 400
-    throw err
+    throw new ApiError(400, 'Ошибка валидации', error.details.map((d) => ({
+      field: d.path.join('.'), message: d.message,
+    })))
   }
   return value
 }
 
 function parseId(raw) {
   const id = Number(raw)
-  if (!Number.isInteger(id) || id < 1) {
-    const err = new Error('Некорректный номер')
-    err.status = 400
-    throw err
-  }
+  if (!Number.isInteger(id) || id < 1) throw new ApiError(400, 'Некорректный идентификатор')
   return id
 }
 
-module.exports = { validate, parseId }
+const pageMeta = (page, limit, total) => ({
+  page, limit, total, pages: Math.max(1, Math.ceil(total / limit)),
+})
+
+module.exports = { ApiError, ok, validate, parseId, pageMeta }

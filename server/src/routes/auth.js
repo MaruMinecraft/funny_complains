@@ -1,51 +1,70 @@
 const router = require('express').Router()
 const bcrypt = require('bcryptjs')
+const jwt = require('jsonwebtoken')
 const Joi = require('joi')
 const prisma = require('../db')
-const { validate } = require('../utils')
+const config = require('../config')
+const { issueTokens } = require('../tokens')
+const { hasRefresh, deleteRefresh } = require('../redis')
+const { requireAuth } = require('../middleware/auth')
+const { ApiError, ok, validate } = require('../utils')
 
+const userSelect = { id: true, name: true, email: true, role: true, createdAt: true }
+const email = Joi.string().trim().lowercase().email().required()
 const registerSchema = Joi.object({
   name: Joi.string().trim().min(2).max(50).required(),
-  email: Joi.string().trim().lowercase().email().required(),
+  email,
   password: Joi.string().min(6).max(100).required(),
 })
-const loginSchema = Joi.object({
-  email: Joi.string().trim().lowercase().email().required(),
-  password: Joi.string().required(),
-})
+const loginSchema = Joi.object({ email, password: Joi.string().required() })
+const refreshSchema = Joi.object({ refreshToken: Joi.string().required() })
 
-router.post('/register', async (req, res, next) => {
-  try {
-    const { name, email, password } = validate(registerSchema, req.body)
-    const user = await prisma.user.create({
-      data: { name, email, passwordHash: await bcrypt.hash(password, 10), role: 'USER' },
-    })
-    req.session.userId = user.id
-    res.status(201).json({ id: user.id, name: user.name, role: user.role })
-  } catch (e) { next(e) }
-})
-
-router.post('/login', async (req, res, next) => {
-  try {
-    const { email, password } = validate(loginSchema, req.body)
-    const user = await prisma.user.findUnique({ where: { email } })
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      return res.status(401).json({ error: 'Неверный email или пароль' })
-    }
-    req.session.userId = user.id
-    res.json({ id: user.id, name: user.name, role: user.role })
-  } catch (e) { next(e) }
-})
-
-router.post('/logout', (req, res) => {
-  req.session.destroy(() => {
-    res.clearCookie('connect.sid')
-    res.json({ ok: true })
+router.post('/register', async (req, res) => {
+  const { name, email, password } = validate(registerSchema, req.body)
+  if (await prisma.user.findUnique({ where: { email } })) {
+    throw new ApiError(409, 'Email уже зарегистрирован')
+  }
+  const user = await prisma.user.create({
+    data: { name, email, passwordHash: await bcrypt.hash(password, 10), role: 'USER' },
+    select: userSelect,
   })
+  ok(res, { user, ...(await issueTokens(user)) }, 201)
 })
 
-router.get('/me', (req, res) => {
-  res.json(req.user ? { id: req.user.id, name: req.user.name, role: req.user.role } : null)
+router.post('/login', async (req, res) => {
+  const { email, password } = validate(loginSchema, req.body)
+  const found = await prisma.user.findUnique({ where: { email } })
+  if (!found || !(await bcrypt.compare(password, found.passwordHash))) {
+    throw new ApiError(401, 'Неверный email или пароль')
+  }
+  const user = await prisma.user.findUnique({ where: { id: found.id }, select: userSelect })
+  ok(res, { user, ...(await issueTokens(user)) })
+})
+
+router.post('/refresh', async (req, res) => {
+  const { refreshToken } = validate(refreshSchema, req.body)
+  const payload = jwt.verify(refreshToken, config.refreshSecret)
+  const userId = Number(payload.sub)
+  if (!(await hasRefresh(userId, payload.jti))) throw new ApiError(401, 'Refresh-токен отозван')
+  await deleteRefresh(userId, payload.jti)
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: userSelect })
+  if (!user) throw new ApiError(401, 'Пользователь не найден')
+  ok(res, await issueTokens(user))
+})
+
+router.post('/logout', async (req, res) => {
+  const { refreshToken } = validate(refreshSchema, req.body)
+  try {
+    const payload = jwt.verify(refreshToken, config.refreshSecret)
+    await deleteRefresh(Number(payload.sub), payload.jti)
+  } catch { /* токен уже недействителен */ }
+  ok(res, null)
+})
+
+router.get('/me', requireAuth, async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: userSelect })
+  if (!user) throw new ApiError(401, 'Пользователь не найден')
+  ok(res, user)
 })
 
 module.exports = router

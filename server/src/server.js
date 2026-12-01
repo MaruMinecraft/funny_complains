@@ -1,5 +1,7 @@
-require('dotenv').config()
+const config = require('./config')
 const app = require('./app')
 
-const port = process.env.PORT || 3000
-app.listen(port, () => console.log(`http://localhost:${port}`))
+process.on('unhandledRejection', (e) => console.error('unhandledRejection', e))
+process.on('uncaughtException', (e) => console.error('uncaughtException', e))
+
+app.listen(config.port, '0.0.0.0', () => console.log(`Server on :${config.port}`))
